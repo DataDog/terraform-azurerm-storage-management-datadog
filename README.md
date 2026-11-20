@@ -101,6 +101,28 @@ terraform import 'module.datadog_storage_management.azurerm_role_assignment.data
   "$ROLE_ASSIGNMENT_ID"
 ```
 
+### Many Subscriptions
+
+`storage_account_ids` can mix storage accounts from different subscriptions. Every resource is addressed by its full Azure resource ID, which includes the subscription, so one `azurerm` provider and one module call are enough. You don't need a provider alias per subscription.
+
+For large estates, generate the list instead of writing it by hand. The [multi-subscription example](examples/multi-subscription) uses Azure Resource Graph to find every storage account tagged `datadog-storage-management=enabled` under a management group:
+
+```hcl
+module "datadog_storage_management" {
+  source  = "DataDog/storage-management-datadog/azurerm"
+  version = "~> 1.0"
+
+  datadog_app_registration_client_id = "11111111-1111-1111-1111-111111111111"
+  storage_account_ids                = [for account in data.azapi_resource_action.storage_accounts.output.data : account.id]
+}
+```
+
+Recommendations for thousands of subscriptions:
+
+- **Opt in with a tag**: Only configure tagged storage accounts, because the module replaces each account's blob inventory policy and, with `manage_inventory_retention`, its lifecycle rules.
+- **Split state**: Use one Terraform state per management group or business unit, with at most 1000 storage accounts each. To split one large management group, the example shards it by subscription ID prefix. Each storage account adds 4-5 resources, and smaller states plan faster and contain failures.
+- **Throttling**: Azure limits management requests per subscription. If you see `429` errors, lower the concurrency with `terraform apply -parallelism=5`.
+
 ## Requirements
 
 | Name | Version |
