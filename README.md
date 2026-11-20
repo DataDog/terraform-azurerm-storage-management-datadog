@@ -1,2 +1,152 @@
-# terraform-azurerm-storage-management-datadog
-Terraform module to provision all the required resources for Storage Management for Azure - Repository managed by GRM
+# Datadog Storage Management for Azure
+
+Terraform module to configure [Datadog Storage Management](https://docs.datadoghq.com/infrastructure/storage_management/azure_blob_storage/) for Azure Blob Storage.
+
+## Features
+
+- Creates an inventory container in each storage account
+- Configures a daily Blob Inventory policy on each storage account
+- Grants the Datadog App Registration `Storage Blob Data Reader` on the inventory container
+- Registers each inventory location with Datadog
+- Optionally auto-deletes inventory reports after 3 days
+
+## Prerequisites
+
+1. **Datadog Azure Integration**: An existing [Datadog Azure integration](https://docs.datadoghq.com/integrations/azure/) using an **App Registration**. The Azure Marketplace integration is not supported by Storage Management.
+2. **Storage Accounts**: Existing storage accounts to monitor
+3. **Datadog Credentials**: API and App keys for the Datadog provider
+4. **Azure Permissions**: The identity running Terraform needs to:
+   - Create containers, blob inventory policies and lifecycle management policies on the storage accounts (for example `Storage Account Contributor`)
+   - Create role assignments on the storage accounts (for example `User Access Administrator` or `Owner`)
+   - Read service principals in Microsoft Entra ID
+
+## Provider Configuration
+
+```hcl
+provider "datadog" {
+  # Reads credentials from your environment (shell, .env file or CI secrets):
+  #   export DD_API_KEY="your-api-key"
+  #   export DD_APP_KEY="your-app-key"
+  #   export DD_HOST="https://api.datadoghq.com"  # your Datadog site, e.g. https://api.datadoghq.eu
+}
+
+provider "azurerm" {
+  features {}
+  subscription_id = "00000000-0000-0000-0000-000000000000"
+
+  # Azure credentials can be configured via:
+  # - Azure CLI (az login)
+  # - Environment variables (ARM_CLIENT_ID, ARM_CLIENT_SECRET, ARM_TENANT_ID)
+  # - Managed identity
+  # See: https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs#authenticating-to-azure
+}
+
+provider "azuread" {
+  # Uses the same Azure credentials as the azurerm provider
+}
+```
+
+## Usage
+
+### Basic Usage
+
+```hcl
+module "datadog_storage_management" {
+  source  = "DataDog/storage-management-datadog/azurerm"
+  version = "~> 1.0"
+
+  datadog_app_registration_client_id = "11111111-1111-1111-1111-111111111111"
+  storage_account_ids = [
+    "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/my-rg/providers/Microsoft.Storage/storageAccounts/myappdata",
+    "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/my-rg/providers/Microsoft.Storage/storageAccounts/mylogs",
+  ]
+}
+```
+
+### With Inventory Retention
+
+Without retention, inventory reports accumulate daily. To delete them automatically after 3 days:
+
+```hcl
+module "datadog_storage_management" {
+  source  = "DataDog/storage-management-datadog/azurerm"
+  version = "~> 1.0"
+
+  datadog_app_registration_client_id = "11111111-1111-1111-1111-111111111111"
+  storage_account_ids = [
+    "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/my-rg/providers/Microsoft.Storage/storageAccounts/myappdata",
+  ]
+
+  # WARNING: Only enable on storage accounts with no other lifecycle management rules
+  manage_inventory_retention = true
+}
+```
+
+### Existing Inventory Container
+
+If you already ran the Datadog setup script, the `datadog-storage-monitoring` container exists. Import it before applying:
+
+```bash
+terraform import 'module.datadog_storage_management.azurerm_storage_container.inventory["myappdata"]' \
+  /subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.Storage/storageAccounts/myappdata/blobServices/default/containers/datadog-storage-monitoring
+```
+
+## Requirements
+
+| Name | Version |
+|------|---------|
+| terraform | >= 1.5 |
+| azurerm | >= 4.9 |
+| azuread | >= 3.0 |
+| datadog | >= 3.86 |
+
+## Variables
+
+| Name | Description | Type | Default | Required |
+|------|-------------|------|---------|:--------:|
+| `datadog_app_registration_client_id` | Client ID of the App Registration used by the Datadog Azure integration | `string` | n/a | yes |
+| `storage_account_ids` | Resource IDs of the storage accounts to enable Storage Management on | `list(string)` | n/a | yes |
+| `inventory_container_name` | Container created in each storage account to receive inventory reports | `string` | `"datadog-storage-monitoring"` | no |
+| `manage_inventory_retention` | Delete inventory reports after 3 days (WARNING: overwrites all existing lifecycle management rules) | `bool` | `false` | no |
+
+## Outputs
+
+| Name | Description |
+|------|-------------|
+| `inventory_container_ids` | Map of storage account name to inventory container resource ID |
+
+## Resources Created
+
+| Resource | Description | Created when |
+|----------|-------------|--------------|
+| `azurerm_storage_container` | Inventory destination container per storage account | Always |
+| `azurerm_storage_blob_inventory_policy` | Daily blob inventory policy per storage account | Always |
+| `azurerm_role_assignment` | `Storage Blob Data Reader` for the Datadog App Registration on the inventory container | Always |
+| `datadog_cloud_inventory_sync_config` | Registers the inventory location with Datadog | Always |
+| `azurerm_storage_management_policy` | Deletes inventory reports after 3 days | `manage_inventory_retention = true` |
+
+## Inventory Policy
+
+Each storage account gets an inventory rule with these settings, matching the Datadog setup script:
+
+| Setting | Value |
+|---------|-------|
+| Format / schedule / object type | CSV, daily, blob |
+| Blob types | Block, append and page blobs |
+| Include | Blob versions and snapshots |
+| Exclude prefix | `inventory_container_name` |
+| Schema fields | `Name`, `Creation-Time`, `AccessTier`, `Last-Modified`, `LastAccessTime`, `Content-Length`, `ServerEncrypted`, `VersionId`, `IsCurrentVersion`, `BlobType`, `AccessTierInferred`, `Snapshot` |
+
+## Limitations
+
+- **Blob Inventory Overwrites**: Azure allows one blob inventory policy per storage account. **This module replaces any existing blob inventory rules** on each storage account.
+- **Lifecycle Management Overwrites**: Azure allows one lifecycle management policy per storage account. If `manage_inventory_retention = true`, **this module replaces ALL existing lifecycle management rules** on each storage account. Only enable it on storage accounts with no other lifecycle rules.
+- **Single Tenant**: The Datadog App Registration and all storage accounts must be in the tenant that Terraform authenticates to.
+- **Role Assignment Propagation**: Azure role assignments can take a few minutes to take effect. Datadog may report access errors until then.
+- **Time to Data**: Azure generates the first inventory report within 24-48 hours. Storage Management metrics appear after that.
+
+> **Note**: Inventory configurations are managed by Terraform, not Datadog. This ensures no state drift between Terraform and Datadog's API.
+
+## License
+
+See [LICENSE](LICENSE) for details.
