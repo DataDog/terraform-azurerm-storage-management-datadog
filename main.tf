@@ -17,12 +17,21 @@ locals {
 # Inventory Destination Container
 ################################################################################
 
-resource "azurerm_storage_container" "inventory" {
+# azapi is used instead of azurerm_storage_container because azurerm creates the container in the
+# provider's subscription, ignoring the subscription in storage_account_id. azapi uses the full ID,
+# so one provider can manage storage accounts in any subscription.
+resource "azapi_resource" "inventory_container" {
   for_each = local.storage_accounts
 
-  name                  = var.inventory_container_name
-  storage_account_id    = each.value.id
-  container_access_type = "private"
+  type      = "Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01"
+  name      = var.inventory_container_name
+  parent_id = "${each.value.id}/blobServices/default"
+
+  body = {
+    properties = {
+      publicAccess = "None"
+    }
+  }
 }
 
 ################################################################################
@@ -30,38 +39,53 @@ resource "azurerm_storage_container" "inventory" {
 ################################################################################
 
 # Azure allows one blob inventory policy per storage account; this replaces any existing one.
-resource "azurerm_storage_blob_inventory_policy" "datadog" {
+# azapi is used instead of azurerm_storage_blob_inventory_policy for the same cross-subscription
+# reason as the container above.
+resource "azapi_resource" "inventory_policy" {
   for_each = local.storage_accounts
 
-  storage_account_id = each.value.id
+  type      = "Microsoft.Storage/storageAccounts/inventoryPolicies@2023-05-01"
+  name      = "default"
+  parent_id = each.value.id
 
-  rules {
-    name                   = var.inventory_container_name
-    storage_container_name = azurerm_storage_container.inventory[each.key].name
-    format                 = "Csv"
-    schedule               = "Daily"
-    scope                  = "Blob"
-
-    schema_fields = [
-      "Name",
-      "Creation-Time",
-      "AccessTier",
-      "Last-Modified",
-      "LastAccessTime",
-      "Content-Length",
-      "ServerEncrypted",
-      "VersionId",
-      "IsCurrentVersion",
-      "BlobType",
-      "AccessTierInferred",
-      "Snapshot",
-    ]
-
-    filter {
-      blob_types            = ["blockBlob", "appendBlob", "pageBlob"]
-      include_blob_versions = true
-      include_snapshots     = true
-      exclude_prefixes      = ["${var.inventory_container_name}/"]
+  body = {
+    properties = {
+      policy = {
+        enabled = true
+        type    = "Inventory"
+        rules = [
+          {
+            enabled     = true
+            name        = var.inventory_container_name
+            destination = azapi_resource.inventory_container[each.key].name
+            definition = {
+              format     = "Csv"
+              schedule   = "Daily"
+              objectType = "Blob"
+              schemaFields = [
+                "Name",
+                "Creation-Time",
+                "AccessTier",
+                "Last-Modified",
+                "LastAccessTime",
+                "Content-Length",
+                "ServerEncrypted",
+                "VersionId",
+                "IsCurrentVersion",
+                "BlobType",
+                "AccessTierInferred",
+                "Snapshot",
+              ]
+              filters = {
+                blobTypes           = ["blockBlob", "appendBlob", "pageBlob"]
+                includeBlobVersions = true
+                includeSnapshots    = true
+                excludePrefix       = ["${var.inventory_container_name}/"]
+              }
+            }
+          },
+        ]
+      }
     }
   }
 }
@@ -100,7 +124,7 @@ resource "azurerm_storage_management_policy" "inventory_retention" {
 resource "azurerm_role_assignment" "datadog_inventory_reader" {
   for_each = local.storage_accounts
 
-  scope                = azurerm_storage_container.inventory[each.key].id
+  scope                = azapi_resource.inventory_container[each.key].id
   role_definition_name = "Storage Blob Data Reader"
   principal_id         = data.azuread_service_principal.datadog.object_id
   principal_type       = "ServicePrincipal"
@@ -121,11 +145,11 @@ resource "datadog_cloud_inventory_sync_config" "inventory_sync" {
     subscription_id = each.value.subscription_id
     resource_group  = each.value.resource_group_name
     storage_account = each.key
-    container       = azurerm_storage_container.inventory[each.key].name
+    container       = azapi_resource.inventory_container[each.key].name
   }
 
   depends_on = [
-    azurerm_storage_blob_inventory_policy.datadog,
+    azapi_resource.inventory_policy,
     azurerm_role_assignment.datadog_inventory_reader,
   ]
 }

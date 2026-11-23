@@ -44,6 +44,10 @@ provider "azurerm" {
 provider "azuread" {
   # Uses the same Azure credentials as the azurerm provider
 }
+
+provider "azapi" {
+  # Uses the same Azure credentials as the azurerm provider
+}
 ```
 
 ## Usage
@@ -90,9 +94,9 @@ If you already ran the Datadog setup script, it created the `datadog-storage-mon
 ACCOUNT_ID=/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.Storage/storageAccounts/myappdata
 CONTAINER_ID=$ACCOUNT_ID/blobServices/default/containers/datadog-storage-monitoring
 
-terraform import 'module.datadog_storage_management.azurerm_storage_container.inventory["myappdata"]' "$CONTAINER_ID"
+terraform import 'module.datadog_storage_management.azapi_resource.inventory_container["myappdata"]' "$CONTAINER_ID"
 
-terraform import 'module.datadog_storage_management.azurerm_storage_blob_inventory_policy.datadog["myappdata"]' \
+terraform import 'module.datadog_storage_management.azapi_resource.inventory_policy["myappdata"]' \
   "$ACCOUNT_ID/inventoryPolicies/default"
 
 ROLE_ASSIGNMENT_ID=$(az role assignment list --scope "$CONTAINER_ID" --role "Storage Blob Data Reader" \
@@ -128,6 +132,7 @@ Recommendations for thousands of subscriptions:
 | Name | Version |
 |------|---------|
 | terraform | >= 1.5 |
+| azapi | >= 2.0 |
 | azurerm | >= 4.9 |
 | azuread | >= 3.0 |
 | datadog | >= 3.86 |
@@ -151,8 +156,8 @@ Recommendations for thousands of subscriptions:
 
 | Resource | Description | Created when |
 |----------|-------------|--------------|
-| `azurerm_storage_container` | Inventory destination container per storage account | Always |
-| `azurerm_storage_blob_inventory_policy` | Daily blob inventory policy per storage account | Always |
+| `azapi_resource` (container) | Inventory destination container per storage account | Always |
+| `azapi_resource` (inventory policy) | Daily blob inventory policy per storage account | Always |
 | `azurerm_role_assignment` | `Storage Blob Data Reader` for the Datadog App Registration on the inventory container | Always |
 | `datadog_cloud_inventory_sync_config` | Registers the inventory location with Datadog | Always |
 | `azurerm_storage_management_policy` | Deletes inventory reports after 3 days | `manage_inventory_retention = true` |

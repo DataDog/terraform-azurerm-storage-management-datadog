@@ -5,6 +5,9 @@
 
 terraform {
   required_providers {
+    azapi = {
+      source = "Azure/azapi"
+    }
     azurerm = {
       source = "hashicorp/azurerm"
     }
@@ -25,6 +28,10 @@ provider "azurerm" {
 }
 
 provider "azuread" {
+  # Uses the same Azure credentials as the azurerm provider
+}
+
+provider "azapi" {
   # Uses the same Azure credentials as the azurerm provider
 }
 
