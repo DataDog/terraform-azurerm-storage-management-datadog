@@ -4,6 +4,7 @@
 *.tfstate
 *.tfstate.*
 *.tfplan
+tfplan
 crash.log
 crash.*.log
 override.tf
@@ -12,6 +13,12 @@ override.tf.json
 *_override.tf.json
 .terraformrc
 terraform.rc
+
+# Variables and credentials
+*.tfvars
+*.tfvars.json
+.env
+*.env
 
 # IDE
 .idea/
@@ -26,4 +33,3 @@ Thumbs.db
 
 # Test
 *.test
-
