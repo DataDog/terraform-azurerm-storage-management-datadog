@@ -4,3 +4,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+
+  - package-ecosystem: terraform
+    directories:
+      - /
+      - /examples/*
+    schedule:
+      interval: weekly

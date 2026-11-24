@@ -1,0 +1,50 @@
+# Unless explicitly stated otherwise all files in this repository are licensed under the Apache 2.0 License.
+# This product includes software developed at Datadog (https://www.datadoghq.com/) Copyright 2026 Datadog, Inc.
+
+# Basic example - Blob Inventory and Cloud Inventory Sync for two storage accounts
+
+terraform {
+  required_providers {
+    azurerm = {
+      source = "hashicorp/azurerm"
+    }
+    azuread = {
+      source = "hashicorp/azuread"
+    }
+    datadog = {
+      source = "DataDog/datadog"
+    }
+  }
+}
+
+provider "azurerm" {
+  features {}
+  # Configure via: az login
+  # Or environment variables: ARM_SUBSCRIPTION_ID, ARM_TENANT_ID, ARM_CLIENT_ID, ARM_CLIENT_SECRET
+  subscription_id = "00000000-0000-0000-0000-000000000000"
+}
+
+provider "azuread" {
+  # Uses the same Azure credentials as the azurerm provider
+}
+
+provider "datadog" {
+  # Reads credentials from your environment (shell, .env file or CI secrets):
+  #   export DD_API_KEY="your-api-key"
+  #   export DD_APP_KEY="your-app-key"
+  #   export DD_HOST="https://api.datadoghq.com"  # your Datadog site, e.g. https://api.datadoghq.eu
+}
+
+module "datadog_storage_management" {
+  source = "../../"
+
+  datadog_app_registration_client_id = "11111111-1111-1111-1111-111111111111"
+  storage_account_ids = [
+    "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/my-rg/providers/Microsoft.Storage/storageAccounts/myappdata",
+    "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/my-rg/providers/Microsoft.Storage/storageAccounts/mylogs",
+  ]
+
+  # Auto-delete inventory reports after 3 days to prevent storage growth
+  # WARNING: This overwrites ALL existing lifecycle management rules on each storage account
+  manage_inventory_retention = true
+}
