@@ -38,7 +38,7 @@ variable "inventory_container_name" {
   default     = "datadog-storage-monitoring"
 
   validation {
-    condition     = can(regex("^[a-z0-9](?:[a-z0-9]|-[a-z0-9]){2,62}$", var.inventory_container_name))
+    condition     = can(regex("^[a-z0-9]+(-[a-z0-9]+)*$", var.inventory_container_name)) && length(var.inventory_container_name) >= 3 && length(var.inventory_container_name) <= 63
     error_message = "inventory_container_name must be 3-63 characters of lowercase letters, numbers and single hyphens, starting and ending with a letter or number."
   }
 }
