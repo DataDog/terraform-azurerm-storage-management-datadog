@@ -44,6 +44,10 @@ provider "azurerm" {
 provider "azuread" {
   # Uses the same Azure credentials as the azurerm provider
 }
+
+provider "azapi" {
+  # Uses the same Azure credentials as the azurerm provider
+}
 ```
 
 ## Usage
@@ -90,9 +94,9 @@ If you already ran the Datadog setup script, it created the `datadog-storage-mon
 ACCOUNT_ID=/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.Storage/storageAccounts/myappdata
 CONTAINER_ID=$ACCOUNT_ID/blobServices/default/containers/datadog-storage-monitoring
 
-terraform import 'module.datadog_storage_management.azurerm_storage_container.inventory["myappdata"]' "$CONTAINER_ID"
+terraform import 'module.datadog_storage_management.azapi_resource.inventory_container["myappdata"]' "$CONTAINER_ID"
 
-terraform import 'module.datadog_storage_management.azurerm_storage_blob_inventory_policy.datadog["myappdata"]' \
+terraform import 'module.datadog_storage_management.azapi_resource.inventory_policy["myappdata"]' \
   "$ACCOUNT_ID/inventoryPolicies/default"
 
 ROLE_ASSIGNMENT_ID=$(az role assignment list --scope "$CONTAINER_ID" --role "Storage Blob Data Reader" \
@@ -101,11 +105,34 @@ terraform import 'module.datadog_storage_management.azurerm_role_assignment.data
   "$ROLE_ASSIGNMENT_ID"
 ```
 
+### Many Subscriptions
+
+`storage_account_ids` can mix storage accounts from different subscriptions. Every resource is addressed by its full Azure resource ID, which includes the subscription, so one `azurerm` provider and one module call are enough. You don't need a provider alias per subscription.
+
+For large estates, generate the list instead of writing it by hand. The [multi-subscription example](examples/multi-subscription) uses Azure Resource Graph to find every storage account tagged `datadog-storage-management=enabled` under a management group:
+
+```hcl
+module "datadog_storage_management" {
+  source  = "DataDog/storage-management-datadog/azurerm"
+  version = "~> 1.0"
+
+  datadog_app_registration_client_id = "11111111-1111-1111-1111-111111111111"
+  storage_account_ids                = [for account in data.azapi_resource_action.storage_accounts.output.data : account.id]
+}
+```
+
+Recommendations for thousands of subscriptions:
+
+- **Opt in with a tag**: Only configure tagged storage accounts, because the module replaces each account's blob inventory policy and, with `manage_inventory_retention`, its lifecycle rules.
+- **Split state**: Use one Terraform state per management group or business unit, with at most 1000 storage accounts each. To split one large management group, the example shards it by subscription ID prefix. Each storage account adds 4-5 resources, and smaller states plan faster and contain failures.
+- **Throttling**: Azure limits management requests per subscription. If you see `429` errors, lower the concurrency with `terraform apply -parallelism=5`.
+
 ## Requirements
 
 | Name | Version |
 |------|---------|
 | terraform | >= 1.5 |
+| azapi | >= 2.0 |
 | azurerm | >= 4.9 |
 | azuread | >= 3.0 |
 | datadog | >= 3.86 |
@@ -129,8 +156,8 @@ terraform import 'module.datadog_storage_management.azurerm_role_assignment.data
 
 | Resource | Description | Created when |
 |----------|-------------|--------------|
-| `azurerm_storage_container` | Inventory destination container per storage account | Always |
-| `azurerm_storage_blob_inventory_policy` | Daily blob inventory policy per storage account | Always |
+| `azapi_resource` (container) | Inventory destination container per storage account | Always |
+| `azapi_resource` (inventory policy) | Daily blob inventory policy per storage account | Always |
 | `azurerm_role_assignment` | `Storage Blob Data Reader` for the Datadog App Registration on the inventory container | Always |
 | `datadog_cloud_inventory_sync_config` | Registers the inventory location with Datadog | Always |
 | `azurerm_storage_management_policy` | Deletes inventory reports after 3 days | `manage_inventory_retention = true` |

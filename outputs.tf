@@ -3,5 +3,5 @@
 
 output "inventory_container_ids" {
   description = "Map of storage account name to the resource ID of its inventory container."
-  value       = { for name, container in azurerm_storage_container.inventory : name => container.id }
+  value       = { for name, container in azapi_resource.inventory_container : name => container.id }
 }
