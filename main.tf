@@ -61,7 +61,7 @@ resource "azurerm_storage_blob_inventory_policy" "datadog" {
       blob_types            = ["blockBlob", "appendBlob", "pageBlob"]
       include_blob_versions = true
       include_snapshots     = true
-      exclude_prefixes      = [var.inventory_container_name]
+      exclude_prefixes      = ["${var.inventory_container_name}/"]
     }
   }
 }

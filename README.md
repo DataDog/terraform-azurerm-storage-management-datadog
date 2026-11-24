@@ -82,13 +82,23 @@ module "datadog_storage_management" {
 }
 ```
 
-### Existing Inventory Container
+### Existing Setup Script Resources
 
-If you already ran the Datadog setup script, the `datadog-storage-monitoring` container exists. Import it before applying:
+If you already ran the Datadog setup script, it created the `datadog-storage-monitoring` container, the blob inventory policy, and a `Storage Blob Data Reader` role assignment for the Datadog service principal on the container. Terraform cannot create these while they exist, so import them before applying. Replace `myappdata` with your storage account name:
 
 ```bash
-terraform import 'module.datadog_storage_management.azurerm_storage_container.inventory["myappdata"]' \
-  /subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.Storage/storageAccounts/myappdata/blobServices/default/containers/datadog-storage-monitoring
+ACCOUNT_ID=/subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.Storage/storageAccounts/myappdata
+CONTAINER_ID=$ACCOUNT_ID/blobServices/default/containers/datadog-storage-monitoring
+
+terraform import 'module.datadog_storage_management.azurerm_storage_container.inventory["myappdata"]' "$CONTAINER_ID"
+
+terraform import 'module.datadog_storage_management.azurerm_storage_blob_inventory_policy.datadog["myappdata"]' \
+  "$ACCOUNT_ID/inventoryPolicies/default"
+
+ROLE_ASSIGNMENT_ID=$(az role assignment list --scope "$CONTAINER_ID" --role "Storage Blob Data Reader" \
+  --assignee <datadog-app-registration-client-id> --query "[0].id" --output tsv)
+terraform import 'module.datadog_storage_management.azurerm_role_assignment.datadog_inventory_reader["myappdata"]' \
+  "$ROLE_ASSIGNMENT_ID"
 ```
 
 ## Requirements
