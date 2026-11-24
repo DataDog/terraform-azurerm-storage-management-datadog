@@ -1,0 +1,6 @@
+---
+# Merge queue configuration for Datadog's devflow.
+# This repository uses GitHub Actions only, so the merge queue must not wait for a GitLab pipeline.
+schema-version: v1
+kind: mergequeue
+gitlab_check_enable: false
