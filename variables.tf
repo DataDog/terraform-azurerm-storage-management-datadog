@@ -1,0 +1,50 @@
+# Unless explicitly stated otherwise all files in this repository are licensed under the Apache 2.0 License.
+# This product includes software developed at Datadog (https://www.datadoghq.com/) Copyright 2026 Datadog, Inc.
+
+################################################################################
+# Required Variables
+################################################################################
+
+variable "datadog_app_registration_client_id" {
+  description = "Client ID of the existing App Registration used by the Datadog Azure integration. It is granted read access to the inventory container."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", var.datadog_app_registration_client_id))
+    error_message = "datadog_app_registration_client_id must be a GUID."
+  }
+}
+
+variable "storage_account_ids" {
+  description = "Resource IDs of the storage accounts to enable Storage Management on, e.g. /subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.Storage/storageAccounts/<name>."
+  type        = list(string)
+
+  validation {
+    condition = alltrue([
+      for id in var.storage_account_ids :
+      can(regex("(?i)^/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft\\.Storage/storageAccounts/[^/]+$", id))
+    ])
+    error_message = "Each entry must be a storage account resource ID: /subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.Storage/storageAccounts/<name>."
+  }
+}
+
+################################################################################
+# Optional Variables
+################################################################################
+
+variable "inventory_container_name" {
+  description = "Name of the container created in each storage account to receive blob inventory reports."
+  type        = string
+  default     = "datadog-storage-monitoring"
+
+  validation {
+    condition     = can(regex("^[a-z0-9]+(-[a-z0-9]+)*$", var.inventory_container_name)) && length(var.inventory_container_name) >= 3 && length(var.inventory_container_name) <= 63
+    error_message = "inventory_container_name must be 3-63 characters of lowercase letters, numbers and single hyphens, starting and ending with a letter or number."
+  }
+}
+
+variable "manage_inventory_retention" {
+  description = "Create a lifecycle management policy that deletes inventory reports after 3 days. WARNING: This overwrites ALL existing lifecycle management rules on each storage account."
+  type        = bool
+  default     = false
+}
