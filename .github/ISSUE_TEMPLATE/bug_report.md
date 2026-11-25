@@ -1,7 +1,7 @@
 ---
 name: Bug Report
 about: Report a bug to help us improve
-labels: bug
+labels: type/bug
 ---
 
 ## Describe the bug

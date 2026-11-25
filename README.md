@@ -20,6 +20,32 @@ Terraform module to configure [Datadog Storage Management](https://docs.datadogh
    - Create role assignments on the storage accounts (for example `User Access Administrator` or `Owner`)
    - Read service principals in Microsoft Entra ID
 
+## Quick Start
+
+### Installation
+
+Add the module to your Terraform configuration and download it with `terraform init`:
+
+```hcl
+module "datadog_storage_management" {
+  source  = "DataDog/storage-management-datadog/azurerm"
+  version = "~> 1.0"
+
+  datadog_app_registration_client_id = "<client ID of your Datadog App Registration>"
+  storage_account_ids                = ["<storage account resource ID>"]
+}
+```
+
+Configure the four providers as shown in [Provider Configuration](#provider-configuration).
+
+### Getting Started
+
+1. Copy the [basic example](examples/basic) and replace the subscription ID, App Registration client ID and storage account IDs with your own.
+2. Export your Datadog credentials (`DD_API_KEY`, `DD_APP_KEY` and `DD_HOST`) and log in to Azure with `az login`.
+3. Run `terraform init`, then `terraform plan`. Check that the plan only touches the storage accounts you listed, because the module replaces their blob inventory policy (see [Limitations](#limitations)).
+4. Run `terraform apply`. The `inventory_container_ids` output lists the inventory container created in each storage account.
+5. Azure generates the first inventory report within 24-48 hours. Your storage accounts then appear in [Datadog Storage Management](https://docs.datadoghq.com/infrastructure/storage_management/azure_blob_storage/).
+
 ## Provider Configuration
 
 ```hcl
@@ -183,6 +209,10 @@ Each storage account gets an inventory rule with these settings, matching the Da
 - **Time to Data**: Azure generates the first inventory report within 24-48 hours. Storage Management metrics appear after that.
 
 > **Note**: Inventory configurations are managed by Terraform, not Datadog. This ensures no state drift between Terraform and Datadog's API.
+
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or a pull request. If you use an AI code assistant, point it to [AGENTS.md](AGENTS.md).
 
 ## License
 

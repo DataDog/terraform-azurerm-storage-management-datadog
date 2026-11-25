@@ -1,60 +1,93 @@
 # Contributing to terraform-azurerm-storage-management-datadog
 
-First off, thanks for taking the time to contribute!
+Welcome! We are glad you are interested in contributing to this module. This guide explains the requirements and guidelines for contributions.
 
-## Getting Started
+Looking for somewhere to start? See the issues labeled [`good first issue`](https://github.com/DataDog/terraform-azurerm-storage-management-datadog/labels/good%20first%20issue).
 
-1. Fork the repository
-2. Clone your fork
-3. Create a feature branch (`git checkout -b feature/my-feature`)
-4. Make your changes
-5. Run `terraform fmt` to format your code
-6. Run `terraform validate` to check for errors
-7. Commit your changes (`git commit -am 'Add my feature'`)
-8. Push to the branch (`git push origin feature/my-feature`)
-9. Open a Pull Request
+## Contributing to code
 
-## Development
+### Signing commits
 
-### Prerequisites
+Datadog requires all commits to be signed. If you don't currently sign your commits, follow [GitHub's documentation on how to set up your signing keys and start signing your commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits).
 
-- [Terraform](https://www.terraform.io/downloads.html) >= 1.5
-- [Azure CLI](https://learn.microsoft.com/cli/azure/) logged in with appropriate credentials
-- Datadog API and App keys
+### New features
 
-### Testing
+If you want to contribute a new feature, get your proposal accepted by the maintainers before you start writing code. This avoids spending effort on a change that is already being worked on in a different way, or that is outside the scope of the module.
 
-Before submitting a PR, ensure:
+Open a new issue with the title "[RFC] Title of your proposal", using the [RFC issue template](.github/ISSUE_TEMPLATE/rfc.md). In the description, explain why the feature is needed, why it is useful, and how you plan to implement it.
 
-1. `terraform fmt -check -recursive` passes
-2. `terraform validate` passes in the root module and examples
-3. Documentation is updated if you've changed variables, outputs, or behavior
+The maintainers will label the issue `type/feature` or `type/major_change` and `rfc/discussion`, and start a conversation with you about it. If the proposal is accepted, it will be labeled `rfc/approved`. You can then start coding and open a PR that links to the issue.
 
-## Code Style
+If, after the discussion, the proposal is rejected, the maintainers will explain why, label the issue `rfc/rejected` and close it.
 
-- Follow [Terraform style conventions](https://developer.hashicorp.com/terraform/language/syntax/style)
-- Use meaningful variable and resource names
-- Add comments for complex logic
-- Update README.md if you add new features or change behavior
+### Bug fixes
 
-## Reporting Bugs
+If you have found an issue labeled `type/bug` that isn't assigned to anyone, feel free to claim it and ask a maintainer to assign it to you. When your code is ready, open a PR and [link it to the issue](https://docs.github.com/en/issues/tracking-your-work-with-issues/linking-a-pull-request-to-an-issue#manually-linking-a-pull-request-to-an-issue-using-the-pull-request-sidebar). If the fix is not trivial, follow the RFC process as well so you can discuss the options with the maintainers.
 
-Use the [bug report template](.github/ISSUE_TEMPLATE/bug_report.md) and include:
+### Setting up your development environment
 
-- Terraform version
-- Provider versions
-- Module version
-- Steps to reproduce
-- Expected vs actual behavior
+You need:
 
-## Feature Requests
+- [Terraform](https://developer.hashicorp.com/terraform/install) >= 1.5
+- To try changes against real resources: the [Azure CLI](https://learn.microsoft.com/cli/azure/) logged in to a test subscription, a Datadog organization with the Azure integration, and Datadog API and App keys
 
-Use the [feature request template](.github/ISSUE_TEMPLATE/feature_request.md) and describe:
+Then:
 
-- The problem you're trying to solve
-- Your proposed solution
-- Any alternatives you've considered
+1. Fork the repository and clone your fork.
+2. Create a branch (`git checkout -b fix/my-fix`).
+3. Make your changes and run the checks below.
+4. Push the branch and open a pull request.
+
+### Testing and linting your changes
+
+Before submitting a PR, make sure these pass. CI runs the same checks:
+
+```sh
+terraform fmt -check -recursive
+terraform init -backend=false -input=false && terraform validate
+for example in examples/*/; do
+  terraform -chdir="$example" init -backend=false -input=false
+  terraform -chdir="$example" validate
+done
+```
+
+If your change affects the resources the module creates, also run `terraform plan` with one of the [examples](examples) against a test subscription, and describe the result in the PR.
+
+### Code style
+
+- Follow the [Terraform style conventions](https://developer.hashicorp.com/terraform/language/syntax/style).
+- Use meaningful variable and resource names.
+- Pin GitHub Actions to a full-length commit SHA.
+- Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) for commit messages and PR titles.
+
+### Contributing to documentation
+
+Documentation lives in [README.md](README.md) and the [examples](examples). If you add or change a variable, output or behavior, update the Variables, Outputs and Resources Created sections of the README in the same PR. Documentation-only PRs are welcome and don't need an RFC.
+
+### AI code assistants
+
+You are welcome to use AI code assistants for your contributions, but the rest of these guidelines still apply, whatever tools you use. For example, if you are planning a new feature, follow the RFC process ([described above](#new-features)) before starting to code.
+
+Any contribution, even one made with the help of AI assistants, is yours. You are responsible for understanding the project, its codebase and the changes you are making. The maintainers may close a contribution if they suspect it was heavily generated by AI with no review or testing by the contributor.
+
+This repository includes an [AGENTS.md](AGENTS.md) file. If you use an AI code assistant, have it read that file.
+
+## Contributing to issues
+
+### Reporting bugs
+
+If you think you have found a bug, feel free to report it. When you create an issue, you will be given a template to fill in. Fill in as much of it as you can, including the steps to reproduce the issue, so we can address it sooner.
+
+For problems specific to your account or environment, open a [Datadog support ticket](https://help.datadoghq.com/hc/en-us/requests/new) instead, so we can look up your account and you can share details in private.
+
+### Triaging issues
+
+Triaging issues is a great way to contribute. On an issue opened by someone else, you can:
+
+- Try to reproduce the issue. If you can reproduce it with the reporter's steps, add a comment saying so.
+- Find duplicates. If the issue was already reported, add a comment with "Duplicate of" followed by the original issue number.
+- Ask the reporter for missing information, such as the steps to reproduce or the module and provider versions.
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the Apache 2.0 License.
+By contributing, you agree that your contributions will be licensed under the [Apache 2.0 License](LICENSE).
