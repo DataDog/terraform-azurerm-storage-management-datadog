@@ -9,6 +9,7 @@ Terraform module to configure [Datadog Storage Management](https://docs.datadogh
 - Grants the Datadog App Registration `Storage Blob Data Reader` on the inventory container
 - Registers each inventory location with Datadog
 - Optionally auto-deletes inventory reports after 3 days
+- Optionally sends blob access logs to the Datadog log forwarder for prefix-level metrics (requires an existing Datadog log forwarder Event Hub)
 
 ## Prerequisites
 
@@ -19,6 +20,9 @@ Terraform module to configure [Datadog Storage Management](https://docs.datadogh
    - Create containers, blob inventory policies and lifecycle management policies on the storage accounts (for example `Storage Account Contributor`)
    - Create role assignments on the storage accounts (for example `User Access Administrator` or `Owner`)
    - Read service principals in Microsoft Entra ID
+   - For access logging: create diagnostic settings on the storage accounts (for example `Monitoring Contributor`) and use the Event Hub namespace authorization rule (`Microsoft.EventHub/namespaces/authorizationRules/listkeys/action`)
+   - For access logging: the `Microsoft.Insights` resource provider must be registered in every subscription that has a storage account: `az provider register --namespace Microsoft.Insights --subscription <subscription-id>`
+5. **Datadog Log Forwarder** (optional): For access logging, set up the [Datadog log forwarder](https://docs.datadoghq.com/logs/guide/azure-manual-log-forwarding/) with an Event Hub in the same region as the storage accounts
 
 ## Quick Start
 
@@ -112,6 +116,27 @@ module "datadog_storage_management" {
 }
 ```
 
+### With Access Logging (Prefix-Level Metrics)
+
+Sends each storage account's `StorageRead`, `StorageWrite` and `StorageDelete` logs to the Event Hub read by the Datadog log forwarder. See the [access logging example](examples/with-access-logs).
+
+```hcl
+module "datadog_storage_management" {
+  source  = "DataDog/storage-management-datadog/azurerm"
+  version = "~> 1.0"
+
+  datadog_app_registration_client_id = "11111111-1111-1111-1111-111111111111"
+  storage_account_ids = [
+    "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/my-rg/providers/Microsoft.Storage/storageAccounts/myappdata",
+  ]
+
+  # Enable access logging for prefix-level metrics
+  enable_access_logging                     = true
+  access_log_eventhub_authorization_rule_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/datadog-log-forwarding-rg/providers/Microsoft.EventHub/namespaces/datadog-eventhub-namespace/authorizationRules/RootManageSharedAccessKey"
+  access_log_eventhub_name                  = "datadog-eventhub"
+}
+```
+
 ### Existing Setup Script Resources
 
 If you already ran the Datadog setup script, it created the `datadog-storage-monitoring` container, the blob inventory policy, and a `Storage Blob Data Reader` role assignment for the Datadog service principal on the container. Terraform cannot create these while they exist, so import them before applying. Replace `myappdata` with your storage account name:
@@ -171,6 +196,9 @@ Recommendations for thousands of subscriptions:
 | `storage_account_ids` | Resource IDs of the storage accounts to enable Storage Management on | `list(string)` | n/a | yes |
 | `inventory_container_name` | Container created in each storage account to receive inventory reports | `string` | `"datadog-storage-monitoring"` | no |
 | `manage_inventory_retention` | Delete inventory reports after 3 days (WARNING: overwrites all existing lifecycle management rules) | `bool` | `false` | no |
+| `enable_access_logging` | Send blob access logs to the Datadog log forwarder for prefix-level metrics | `bool` | `false` | no |
+| `access_log_eventhub_authorization_rule_id` | Event Hub namespace authorization rule ID used to send access logs | `string` | `""` | no |
+| `access_log_eventhub_name` | Event Hub that the Datadog log forwarder reads | `string` | `""` | no |
 
 ## Outputs
 
@@ -187,6 +215,7 @@ Recommendations for thousands of subscriptions:
 | `azurerm_role_assignment` | `Storage Blob Data Reader` for the Datadog App Registration on the inventory container | Always |
 | `datadog_cloud_inventory_sync_config` | Registers the inventory location with Datadog | Always |
 | `azurerm_storage_management_policy` | Deletes inventory reports after 3 days | `manage_inventory_retention = true` |
+| `azapi_resource` (diagnostic setting) | Sends blob access logs to the Datadog log forwarder Event Hub, per storage account | `enable_access_logging = true` |
 
 ## Inventory Policy
 
@@ -204,6 +233,8 @@ Each storage account gets an inventory rule with these settings, matching the Da
 
 - **Blob Inventory Overwrites**: Azure allows one blob inventory policy per storage account. **This module replaces any existing blob inventory rules** on each storage account.
 - **Lifecycle Management Overwrites**: Azure allows one lifecycle management policy per storage account. If `manage_inventory_retention = true`, **this module replaces ALL existing lifecycle management rules** on each storage account. Only enable it on storage accounts with no other lifecycle rules.
+- **Access Logging Region**: Azure only sends diagnostic logs to an Event Hub in the same region as the storage account. For storage accounts in several regions, call the module once per region.
+- **Access Logging Destinations**: The module adds a `datadog-storage-management` diagnostic setting on each blob service and keeps existing ones. Azure allows up to 5 diagnostic settings per resource, and rejects a setting that sends the same log category to the same Event Hub as an existing one.
 - **Single Tenant**: The Datadog App Registration and all storage accounts must be in the tenant that Terraform authenticates to.
 - **Role Assignment Propagation**: Azure role assignments can take a few minutes to take effect. Datadog may report access errors until then.
 - **Time to Data**: Azure generates the first inventory report within 24-48 hours. Storage Management metrics appear after that.
