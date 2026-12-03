@@ -153,3 +153,38 @@ resource "datadog_cloud_inventory_sync_config" "inventory_sync" {
     azurerm_role_assignment.datadog_inventory_reader,
   ]
 }
+
+################################################################################
+# Blob Access Logging (Optional)
+################################################################################
+
+# Sends the blob service's access logs to an Event Hub that the Datadog log forwarder reads.
+# Diagnostic settings are additive (Azure allows up to 5 per resource), so existing settings are
+# kept. azapi is used for the same cross-subscription reason as the container above.
+resource "azapi_resource" "blob_access_logs" {
+  for_each = var.enable_access_logging ? local.storage_accounts : {}
+
+  type      = "Microsoft.Insights/diagnosticSettings@2021-05-01-preview"
+  name      = "datadog-storage-management"
+  parent_id = "${each.value.id}/blobServices/default"
+
+  body = {
+    properties = {
+      eventHubAuthorizationRuleId = var.access_log_eventhub_authorization_rule_id
+      eventHubName                = var.access_log_eventhub_name
+      logs = [
+        for category in ["StorageRead", "StorageWrite", "StorageDelete"] : {
+          category = category
+          enabled  = true
+        }
+      ]
+    }
+  }
+
+  lifecycle {
+    precondition {
+      condition     = var.access_log_eventhub_authorization_rule_id != "" && var.access_log_eventhub_name != ""
+      error_message = "access_log_eventhub_authorization_rule_id and access_log_eventhub_name are required when enable_access_logging is true."
+    }
+  }
+}

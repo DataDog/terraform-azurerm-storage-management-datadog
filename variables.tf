@@ -48,3 +48,33 @@ variable "manage_inventory_retention" {
   type        = bool
   default     = false
 }
+
+################################################################################
+# Access Logging Variables (Optional)
+################################################################################
+
+variable "enable_access_logging" {
+  description = "Send blob access logs (StorageRead, StorageWrite, StorageDelete) from each storage account to an Event Hub read by the Datadog log forwarder, for prefix-level metrics."
+  type        = bool
+  default     = false
+}
+
+variable "access_log_eventhub_authorization_rule_id" {
+  description = "Resource ID of the Event Hub namespace authorization rule used to send access logs, e.g. /subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.EventHub/namespaces/<namespace>/authorizationRules/<rule>. Required if enable_access_logging is true."
+  type        = string
+  default     = ""
+
+  validation {
+    condition = var.access_log_eventhub_authorization_rule_id == "" || can(regex(
+      "(?i)^/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft\\.EventHub/namespaces/[^/]+/authorizationRules/[^/]+$",
+      var.access_log_eventhub_authorization_rule_id
+    ))
+    error_message = "access_log_eventhub_authorization_rule_id must be an Event Hub namespace authorization rule ID: /subscriptions/<sub>/resourceGroups/<rg>/providers/Microsoft.EventHub/namespaces/<namespace>/authorizationRules/<rule>."
+  }
+}
+
+variable "access_log_eventhub_name" {
+  description = "Name of the Event Hub, in the namespace of access_log_eventhub_authorization_rule_id, that the Datadog log forwarder reads. Required if enable_access_logging is true."
+  type        = string
+  default     = ""
+}
