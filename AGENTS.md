@@ -7,7 +7,7 @@ Guidance for AI coding agents working in this repository. Human contributors sho
 A Terraform module that sets up [Datadog Storage Management](https://docs.datadoghq.com/infrastructure/storage_management/azure_blob_storage/) for Azure Blob Storage. For each storage account it creates an inventory container, a daily Blob Inventory policy, a role assignment for the Datadog App Registration, and the matching Datadog inventory configuration.
 
 - Module root: `main.tf`, `data.tf`, `variables.tf`, `outputs.tf`, `versions.tf`
-- Examples: `examples/basic`, `examples/multi-subscription`
+- Examples: `examples/basic`, `examples/multi-subscription`, `examples/with-access-logs`
 - CI: `.github/workflows/ci.yml`
 
 ## Checks to run before proposing a change
