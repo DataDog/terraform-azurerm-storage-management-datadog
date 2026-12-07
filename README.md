@@ -33,7 +33,7 @@ Add the module to your Terraform configuration and download it with `terraform i
 ```hcl
 module "datadog_storage_management" {
   source  = "DataDog/storage-management-datadog/azurerm"
-  version = "~> 1.0"
+  version = "~> 0.2"
 
   datadog_app_registration_client_id = "<client ID of your Datadog App Registration>"
   storage_account_ids                = ["<storage account resource ID>"]
@@ -87,7 +87,7 @@ provider "azapi" {
 ```hcl
 module "datadog_storage_management" {
   source  = "DataDog/storage-management-datadog/azurerm"
-  version = "~> 1.0"
+  version = "~> 0.2"
 
   datadog_app_registration_client_id = "11111111-1111-1111-1111-111111111111"
   storage_account_ids = [
@@ -104,7 +104,7 @@ Without retention, inventory reports accumulate daily. To delete them automatica
 ```hcl
 module "datadog_storage_management" {
   source  = "DataDog/storage-management-datadog/azurerm"
-  version = "~> 1.0"
+  version = "~> 0.2"
 
   datadog_app_registration_client_id = "11111111-1111-1111-1111-111111111111"
   storage_account_ids = [
@@ -123,7 +123,7 @@ Sends each storage account's `StorageRead`, `StorageWrite` and `StorageDelete` l
 ```hcl
 module "datadog_storage_management" {
   source  = "DataDog/storage-management-datadog/azurerm"
-  version = "~> 1.0"
+  version = "~> 0.2"
 
   datadog_app_registration_client_id = "11111111-1111-1111-1111-111111111111"
   storage_account_ids = [
@@ -165,7 +165,7 @@ For large estates, generate the list instead of writing it by hand. The [multi-s
 ```hcl
 module "datadog_storage_management" {
   source  = "DataDog/storage-management-datadog/azurerm"
-  version = "~> 1.0"
+  version = "~> 0.2"
 
   datadog_app_registration_client_id = "11111111-1111-1111-1111-111111111111"
   storage_account_ids                = [for account in data.azapi_resource_action.storage_accounts.output.data : account.id]
